@@ -17,31 +17,56 @@ const noteRouter = new Hono<{ Bindings: Bindings, Variables: AppVariables }>();
  * Get note
  * GET /cnotes/note/:slug
  * Public notes are free for anyone. Private notes require authentication.
+ * Query: mode=content|metadata (optional). Omit for full note.
  * Returns: JSON
  */
 noteRouter.get("/:slug", async (c) => {
   const slug = c.req.param("slug");
+  const mode = c.req.query("mode");
   const notesdb = createNotesDb(c.env.CNOTES_DB_URL);
 
+  if (mode !== undefined && mode !== "content" && mode !== "metadata") {
+    c.status(400);
+    return c.json(returnJson(400, "Invalid mode. Use 'content' or 'metadata'.", null, null));
+  }
+
+  const contentOnly = mode === "content";
+  const metadataOnly = mode === "metadata";
+
+  const metadataSelect = {
+    title: notes.title,
+    slug: notes.slug,
+    dateCreated: notes.dateCreated,
+    dateUpdated: notes.dateUpdated,
+    topic: notes.topic,
+    type: notes.type,
+    visibility: notes.visibility,
+    email: notes.email,
+    academicLevel: academicLevel.academicLevel,
+    year: notes.year,
+    language: notes.language,
+    keywords: notes.keywords,
+  };
+
+  const contentSelect = {
+    content: notes.content,
+    email: notes.email,
+    visibility: notes.visibility
+  };
+
   try {
-    const note = await notesdb
-      .select({
-        title: notes.title,
-        slug: notes.slug,
-        content: notes.content,
-        dateCreated: notes.dateCreated,
-        dateUpdated: notes.dateUpdated,
-        topic: notes.topic,
-        type: notes.type,
-        visibility: notes.visibility,
-        email: notes.email,
-        academicLevel: academicLevel.academicLevel,
-        year: notes.year,
-        language: notes.language,
-        keywords: notes.keywords,
-      })
-      .from(notes)
-      .innerJoin(academicLevel, eq(notes.academicLevel, academicLevel.id))
+    const baseQuery = notesdb.select(
+      contentOnly
+        ? contentSelect
+        : metadataOnly
+          ? metadataSelect
+          : { ...metadataSelect, content: notes.content },
+    ).from(notes);
+
+    const note = await (contentOnly
+      ? baseQuery
+      : baseQuery.innerJoin(academicLevel, eq(notes.academicLevel, academicLevel.id))
+    )
       .where(eq(notes.slug, slug))
       .limit(1);
 
@@ -50,8 +75,10 @@ noteRouter.get("/:slug", async (c) => {
       return c.json(returnJson(404, "Note not found.", null, null));
     }
 
-    if (note[0].visibility === "public") {
-      const { email: _email, ...safeNote } = note[0]
+    const foundNote = note[0] as Record<string, unknown>;
+
+    if (foundNote.visibility === "public") {
+      const { email: _email, ...safeNote } = foundNote;
       return c.json(returnJson(200, "Successfully found note", [safeNote], null));
     }
 
@@ -78,7 +105,7 @@ noteRouter.get("/:slug", async (c) => {
       );
     }
 
-    if (note[0].email !== userId) {
+    if (foundNote.email !== userId) {
       c.status(403);
       return c.json(
         returnJson(
@@ -90,7 +117,7 @@ noteRouter.get("/:slug", async (c) => {
       );
     }
 
-    const { email: _email, ...safeNote } = note[0]
+    const { email: _email, ...safeNote } = foundNote;
     return c.json(returnJson(200, "Successfully found note", [safeNote], null));
   } catch (error) {
     console.error(error);
