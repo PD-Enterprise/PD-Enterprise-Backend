@@ -48,7 +48,6 @@ notesRouter.get("/", async (c) => {
       .select({
         title: notes.title,
         slug: notes.slug,
-        content: notes.content,
         dateCreated: notes.dateCreated,
         dateUpdated: notes.dateUpdated,
         topic: notes.topic,
