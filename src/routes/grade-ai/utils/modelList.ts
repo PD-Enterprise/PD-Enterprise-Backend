@@ -14,11 +14,10 @@ type ModelList = {
 
 export const modelList: ModelList[] = [
   {
-    providerName: "groq",
-    modelName: "GPT OSS 120B",
-    modelString: "openai/gpt-oss-120b",
-    description:
-      "Best for advanced coding, analysis, and detailed conversations.",
+    providerName: "cloudflare",
+    modelName: "Llama 3.3 70B",
+    modelString: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    description: "Higher quality reasoning and instruction following.",
   },
   {
     providerName: "groq",
@@ -27,11 +26,12 @@ export const modelList: ModelList[] = [
     description: "Balanced speed and quality for coding and general use.",
   },
   {
-    providerName: "cloudflare",
-    modelName: "Llama 3.3 70B",
-    modelString: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-    description: "Higher quality reasoning and instruction following.",
-  }
+    providerName: "groq",
+    modelName: "GPT OSS 120B",
+    modelString: "openai/gpt-oss-120b",
+    description:
+      "Best for advanced coding, analysis, and detailed conversations.",
+  },
 ];
 
 /** modelString -> provider allowlist. Single source of truth for validation. */
