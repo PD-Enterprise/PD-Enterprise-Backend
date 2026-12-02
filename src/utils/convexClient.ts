@@ -32,13 +32,12 @@ export type AdminConvexClient = {
 };
 
 export function getConvexClient(env: Bindings): AdminConvexClient {
-  const adminKey = env.CONVEX_DEPLOYMENT || env.CONVEX_DEPLOY_KEY;
-  if (!adminKey) {
-    throw new Error("CONVEX_DEPLOYMENT is required for Convex admin access");
+  if (!env.CONVEX_DEPLOY_KEY) {
+    throw new Error("CONVEX_DEPLOY_KEY is required for Convex admin access");
   }
   const client = new ConvexHttpClient(env.CONVEX_URL);
   (client as unknown as { setAdminAuth: (token: string) => void }).setAdminAuth(
-    adminKey,
+    env.CONVEX_DEPLOY_KEY,
   );
   return client as unknown as AdminConvexClient;
 }
