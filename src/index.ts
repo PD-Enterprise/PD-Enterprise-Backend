@@ -4,6 +4,7 @@ import { sentry } from "@sentry/hono/cloudflare";
 import { validateRoute } from "@/utils/validateRoute";
 import { returnJson } from "@/utils/returnJson";
 import { rateLimiter } from "@/utils/middleware/ratelimiter";
+import { csrfOrigin } from "@/src/utils/middleware/csrfOrigin";
 import { Bindings } from "./types";
 
 import root from "./routes";
@@ -40,6 +41,11 @@ app.onError((err, c) => {
 });
 
 /*
+  CSRF / Origin protection (unsafe methods only)
+*/
+app.use("*", csrfOrigin());
+
+/*
   CORS setup
 */
 app.use(
@@ -74,6 +80,6 @@ app.route("/users", usersRouter);
 app.route("/pd-enterprise", pdEnterpriseRouter);
 app.route("/grade-ai", aiRouter);
 app.route("/cnotes", notesRouter);
-app.route("/beav-ocr", ocrRouter)
+app.route("/beav-ocr", ocrRouter);
 
 export default app;
