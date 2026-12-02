@@ -72,7 +72,7 @@ usersRouter.get("/roles/get-role", async (c) => {
         500,
         "An unexpected error occurred.",
         null,
-        error,
+        null,
       ),
     );
   }

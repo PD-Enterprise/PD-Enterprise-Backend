@@ -149,9 +149,9 @@ noteRouter.post("/:slug/update", async (c) => {
   const email = userObj.email;
   const result = noteSchema.safeParse(body.note);
   if (!result.success) {
-    console.error(result.error);
+    console.error("Invalid note input:", result.error);
     c.status(400);
-    return c.json(returnJson(400, "Invalid input", null, result.error));
+    return c.json(returnJson(400, "Invalid input", null, null));
   }
   const note = result.data
   if (!email || !note) {

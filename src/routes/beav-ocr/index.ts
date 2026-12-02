@@ -17,7 +17,7 @@ ocrRouter.post("/upload",
     bodyLimit({
         maxSize: 20 * 1024 * 1024, // 20 MB
         onError: (c) => {
-            return c.json(returnJson(413, "File must be below 20MB.", null, "File too large."))
+            return c.json(returnJson(413, "File must be below 20MB.", null, null))
         }
     }),
     async (c) => {
@@ -27,11 +27,11 @@ ocrRouter.post("/upload",
 
         if (!(file instanceof File)) {
             c.status(400);
-            return c.json(returnJson(400, "Input is not a file.", null, "File not found."));
+            return c.json(returnJson(400, "Input is not a file.", null, null));
         }
         if (!allowedTypes.includes(file.type)) {
             c.status(400);
-            return c.json(returnJson(400, "Only JPEG, PNG, and WebP files are allowed.", null, "Invalid file type."));
+            return c.json(returnJson(400, "Only JPEG, PNG, and WebP files are allowed.", null, null));
         }
 
         const stream = new ReadableStream({

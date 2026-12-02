@@ -71,7 +71,7 @@ export async function handleImageUpload(c: Context): Promise<Response> {
     if (!uploadRes.ok) {
       console.error("Cloudinary upload failed", cloudinaryResult);
       c.status(502);
-      return c.json(returnJson(502, "Image upload to Cloudinary failed", null, cloudinaryResult));
+      return c.json(returnJson(502, "Image upload to Cloudinary failed", null, null));
     }
   } catch (error) {
     console.error("Cloudinary upload error", error);
