@@ -2,7 +2,8 @@ export type Bindings = {
   GROQ_API_KEY: string;
   GEMINI_API_KEY: string;
   CONVEX_URL: string;
-  CONVEX_DEPLOY_KEY: string;
+  CONVEX_DEPLOYMENT: string;
+  CONVEX_DEPLOY_KEY?: string;
   DATABASE_URL: string;
   CNOTES_DB_URL: string;
   AUTH_SECRET: string;
