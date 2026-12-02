@@ -31,15 +31,7 @@ export const modelList: ModelList[] = [
     modelName: "Llama 3.3 70B",
     modelString: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     description: "Higher quality reasoning and instruction following.",
-  },
-  {
-    providerName: "cloudflare",
-    modelName: "GLM 4.7 Flash",
-    modelString: "@cf/zai-org/glm-4.7-flash",
-    description:
-      "Fast multilingual text generation model with tool calling support.",
-    supportsTools: true,
-  },
+  }
 ];
 
 /** modelString -> provider allowlist. Single source of truth for validation. */
