@@ -1,7 +1,7 @@
 import { Context } from "hono";
-import { ConvexClient } from "convex/browser";
 import Groq from "groq-sdk";
-import { api } from "@/convex/_generated/api";
+import { internal } from "@/convex/_generated/api";
+import { getConvexClient } from "@/src/utils/convexClient";
 import { returnJson } from "@/src/utils/returnJson";
 
 function fallbackTitle(prompt: string): string {
@@ -78,17 +78,17 @@ export async function handleCreateThread(c: Context): Promise<Response> {
     return c.json(returnJson(400, "Invalid prompt or clientUUID", null, null));
   }
 
-  const convexClient = new ConvexClient(c.env.CONVEX_URL);
+  const convexClient = getConvexClient(c.env);
 
   try {
-    const user = await convexClient.query(api.users.getUserByEmail, { email });
+    const user = await convexClient.query(internal.users.getUserByEmail, { email });
     if (!user) {
       c.status(404);
       return c.json(returnJson(404, "User not found", null, null));
     }
 
     const existing = await convexClient.query(
-      api.conversations.getConversationByClientUUID,
+      internal.conversations.getConversationByClientUUID,
       { clientUUID },
     );
 
@@ -109,7 +109,7 @@ export async function handleCreateThread(c: Context): Promise<Response> {
     const today = new Date().toISOString().slice(0, 10);
     try {
       const quota = await convexClient.mutation(
-        api.llmUsage.checkAndIncrement,
+        internal.llmUsage.checkAndIncrement,
         { userId: user._id, date: today },
       );
       if (!quota.allowed) {
@@ -125,7 +125,7 @@ export async function handleCreateThread(c: Context): Promise<Response> {
     }
     const refundQuota = async () => {
       try {
-        await convexClient.mutation(api.llmUsage.refund, {
+        await convexClient.mutation(internal.llmUsage.refund, {
           userId: user._id,
           date: today,
         });
@@ -144,7 +144,7 @@ export async function handleCreateThread(c: Context): Promise<Response> {
     }
 
     const conversationId = await convexClient.mutation(
-      api.conversations.createConversation,
+      internal.conversations.createConversation,
       {
         userId: user._id,
         title,
@@ -159,8 +159,6 @@ export async function handleCreateThread(c: Context): Promise<Response> {
     console.error("[createThread] error:", err);
     c.status(500);
     return c.json(returnJson(500, "Failed to create thread", null, null));
-  } finally {
-    convexClient.close();
   }
 }
 
@@ -171,17 +169,17 @@ export async function handleGetThreads(c: Context): Promise<Response> {
     return c.json(returnJson(401, "Unauthorized", null, null));
   }
 
-  const convexClient = new ConvexClient(c.env.CONVEX_URL);
+  const convexClient = getConvexClient(c.env);
 
   try {
-    const user = await convexClient.query(api.users.getUserByEmail, { email });
+    const user = await convexClient.query(internal.users.getUserByEmail, { email });
     if (!user) {
       c.status(404);
       return c.json(returnJson(404, "User not found", null, null));
     }
 
     const conversations = await convexClient.query(
-      api.conversations.getConversationsByUser,
+      internal.conversations.getConversationsByUser,
       { userId: user._id },
     );
 
@@ -192,8 +190,6 @@ export async function handleGetThreads(c: Context): Promise<Response> {
     console.error("[getThreads] error:", err);
     c.status(500);
     return c.json(returnJson(500, "Failed to get threads", null, null));
-  } finally {
-    convexClient.close();
   }
 }
 
@@ -210,17 +206,17 @@ export async function handleGetMessages(c: Context): Promise<Response> {
     return c.json(returnJson(400, "clientUUID is required", null, null));
   }
 
-  const convexClient = new ConvexClient(c.env.CONVEX_URL);
+  const convexClient = getConvexClient(c.env);
 
   try {
-    const user = await convexClient.query(api.users.getUserByEmail, { email });
+    const user = await convexClient.query(internal.users.getUserByEmail, { email });
     if (!user) {
       c.status(404);
       return c.json(returnJson(404, "User not found", null, null));
     }
 
     const conversation = await convexClient.query(
-      api.conversations.getConversationByClientUUID,
+      internal.conversations.getConversationByClientUUID,
       { clientUUID },
     );
     if (!conversation) {
@@ -233,8 +229,8 @@ export async function handleGetMessages(c: Context): Promise<Response> {
     }
 
     const messages = await convexClient.query(
-      api.messages.getMessagesByConversation,
-      { conversationId: conversation._id },
+      internal.messages.getMessagesByConversation,
+      { conversationId: conversation._id, userId: user._id },
     );
 
     const sortedMessages = [...messages].sort((a: any, b: any) => a.createdAt - b.createdAt);
@@ -246,8 +242,6 @@ export async function handleGetMessages(c: Context): Promise<Response> {
     console.error("[getMessages] error:", err);
     c.status(500);
     return c.json(returnJson(500, "Failed to get messages", null, null));
-  } finally {
-    convexClient.close();
   }
 }
 
@@ -282,17 +276,17 @@ export async function handleUpdateThreadTitle(c: Context): Promise<Response> {
     );
   }
 
-  const convexClient = new ConvexClient(c.env.CONVEX_URL);
+  const convexClient = getConvexClient(c.env);
 
   try {
-    const user = await convexClient.query(api.users.getUserByEmail, { email });
+    const user = await convexClient.query(internal.users.getUserByEmail, { email });
     if (!user) {
       c.status(404);
       return c.json(returnJson(404, "User not found", null, null));
     }
 
     const conversation = await convexClient.query(
-      api.conversations.getConversationByClientUUID,
+      internal.conversations.getConversationByClientUUID,
       { clientUUID },
     );
     if (!conversation) {
@@ -312,7 +306,7 @@ export async function handleUpdateThreadTitle(c: Context): Promise<Response> {
       const today = new Date().toISOString().slice(0, 10);
       try {
         const quota = await convexClient.mutation(
-          api.llmUsage.checkAndIncrement,
+          internal.llmUsage.checkAndIncrement,
           { userId: user._id, date: today },
         );
         if (!quota.allowed) {
@@ -328,7 +322,7 @@ export async function handleUpdateThreadTitle(c: Context): Promise<Response> {
       }
       const refundQuota = async () => {
         try {
-          await convexClient.mutation(api.llmUsage.refund, {
+          await convexClient.mutation(internal.llmUsage.refund, {
             userId: user._id,
             date: today,
           });
@@ -339,8 +333,8 @@ export async function handleUpdateThreadTitle(c: Context): Promise<Response> {
       let prompt = rawPrompt;
       if (!prompt) {
         const messages = await convexClient.query(
-          api.messages.getMessagesByConversation,
-          { conversationId: conversation._id },
+          internal.messages.getMessagesByConversation,
+          { conversationId: conversation._id, userId: user._id },
         );
         const firstUserMessage = (messages as any[]).find(
           (m) => m.role === "user" && m.content?.trim(),
@@ -362,8 +356,9 @@ export async function handleUpdateThreadTitle(c: Context): Promise<Response> {
       }
     }
 
-    await convexClient.mutation(api.conversations.updateConversationTitle, {
+    await convexClient.mutation(internal.conversations.updateConversationTitle, {
       conversationId: conversation._id,
+      userId: user._id,
       title,
     });
 
@@ -374,8 +369,6 @@ export async function handleUpdateThreadTitle(c: Context): Promise<Response> {
     console.error("[updateThreadTitle] error:", err);
     c.status(500);
     return c.json(returnJson(500, "Failed to update thread title", null, null));
-  } finally {
-    convexClient.close();
   }
 }
 
@@ -392,17 +385,17 @@ export async function handleDeleteThread(c: Context): Promise<Response> {
     return c.json(returnJson(400, "clientUUID is required", null, null));
   }
 
-  const convexClient = new ConvexClient(c.env.CONVEX_URL);
+  const convexClient = getConvexClient(c.env);
 
   try {
-    const user = await convexClient.query(api.users.getUserByEmail, { email });
+    const user = await convexClient.query(internal.users.getUserByEmail, { email });
     if (!user) {
       c.status(404);
       return c.json(returnJson(404, "User not found", null, null));
     }
 
     const conversation = await convexClient.query(
-      api.conversations.getConversationByClientUUID,
+      internal.conversations.getConversationByClientUUID,
       { clientUUID },
     );
     if (!conversation) {
@@ -414,8 +407,9 @@ export async function handleDeleteThread(c: Context): Promise<Response> {
       return c.json(returnJson(403, "Forbidden", null, null));
     }
 
-    await convexClient.mutation(api.conversations.deleteConversation, {
+    await convexClient.mutation(internal.conversations.deleteConversation, {
       conversationId: conversation._id,
+      userId: user._id,
     });
 
     return c.json(
@@ -425,7 +419,5 @@ export async function handleDeleteThread(c: Context): Promise<Response> {
     console.error("[deleteThread] error:", err);
     c.status(500);
     return c.json(returnJson(500, "Failed to delete thread", null, null));
-  } finally {
-    convexClient.close();
   }
 }

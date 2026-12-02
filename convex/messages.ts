@@ -1,8 +1,9 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 
-export const createMessage = mutation({
+export const createMessage = internalMutation({
   args: {
+    userId: v.id("users"),
     conversationId: v.id("conversations"),
     clientUUID: v.string(),
     role: v.union(
@@ -16,6 +17,11 @@ export const createMessage = mutation({
     warning: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const conversation = await ctx.db.get(args.conversationId);
+    if (!conversation || conversation.userId !== args.userId) {
+      throw new Error("Forbidden");
+    }
+
     const existing = await ctx.db
       .query("messages")
       .withIndex("by_conversation", (q) =>
@@ -51,7 +57,7 @@ export const createMessage = mutation({
       return existing._id;
     }
 
-    const messageId = await ctx.db.insert("messages", {
+    return await ctx.db.insert("messages", {
       conversationId: args.conversationId,
       clientUUID: args.clientUUID,
       role: args.role,
@@ -61,14 +67,20 @@ export const createMessage = mutation({
       warning: args.warning,
       createdAt: Date.now(),
     });
-
-    return messageId;
   },
 });
 
-export const getMessagesByConversation = query({
-  args: { conversationId: v.id("conversations") },
+export const getMessagesByConversation = internalQuery({
+  args: {
+    conversationId: v.id("conversations"),
+    userId: v.id("users"),
+  },
   handler: async (ctx, args) => {
+    const conversation = await ctx.db.get(args.conversationId);
+    if (!conversation || conversation.userId !== args.userId) {
+      throw new Error("Forbidden");
+    }
+
     const messages = await ctx.db
       .query("messages")
       .withIndex("by_conversation", (q) =>

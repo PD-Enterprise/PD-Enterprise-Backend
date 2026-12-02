@@ -7,8 +7,8 @@ import {
   formatNDJSONError,
 } from "@/src/utils/stream-utils";
 import { resolveProvider } from "./providers/provider-factory";
-import { ConvexClient } from "convex/browser";
-import { api } from "@/convex/_generated/api";
+import { internal } from "@/convex/_generated/api";
+import { getConvexClient } from "@/src/utils/convexClient";
 import { chatRequestSchema } from "@/src/zodSchema";
 import { buildMessages } from "../utils/buildMessage";
 import { providerSupportsTools } from "../utils/modelList";
@@ -47,33 +47,30 @@ export async function handleChat(c: Context): Promise<Response> {
     return c.json(returnJson(400, "Unsupported model", null, null));
   }
 
-  const convexClient = new ConvexClient(c.env.CONVEX_URL);
+  const convexClient = getConvexClient(c.env);
 
   let academicLevel;
   let conversation: any;
   let user: any;
   try {
     [academicLevel, conversation, user] = await Promise.all([
-      convexClient.query(api.users.getAcademicLevel, { email }),
-      convexClient.query(api.conversations.getConversationByClientUUID, {
+      convexClient.query(internal.users.getAcademicLevel, { email }),
+      convexClient.query(internal.conversations.getConversationByClientUUID, {
         clientUUID,
       }),
-      convexClient.query(api.users.getUserByEmail, { email }),
+      convexClient.query(internal.users.getUserByEmail, { email }),
     ]);
   } catch (e) {
-    convexClient.close();
     c.status(500);
     return c.json(returnJson(500, "Failed to fetch data", null, null));
   }
 
   if (!user) {
-    convexClient.close();
     c.status(404);
     return c.json(returnJson(404, "User not found", null, null));
   }
 
   if (!academicLevel) {
-    convexClient.close();
     c.status(404);
     return c.json(
       returnJson(404, "Academic level not found", null, null),
@@ -81,13 +78,11 @@ export async function handleChat(c: Context): Promise<Response> {
   }
 
   if (!conversation) {
-    convexClient.close();
     c.status(404);
     return c.json(returnJson(404, "Conversation not found", null, null));
   }
 
   if (conversation.userId !== user._id) {
-    convexClient.close();
     c.status(403);
     return c.json(returnJson(403, "Forbidden", null, null));
   }
@@ -98,26 +93,27 @@ export async function handleChat(c: Context): Promise<Response> {
   // quota is only consumed when a response is actually generated.
   const today = new Date().toISOString().slice(0, 10);
   try {
-    const quota = await convexClient.mutation(api.llmUsage.checkAndIncrement, {
-      userId: user._id,
-      date: today,
-    });
+    const quota = await convexClient.mutation(
+      internal.llmUsage.checkAndIncrement,
+      {
+        userId: user._id,
+        date: today,
+      },
+    );
     if (!quota.allowed) {
-      convexClient.close();
       c.status(429);
       return c.json(
         returnJson(429, "Daily chat limit reached, try again tomorrow.", null, null),
       );
     }
   } catch (e) {
-    convexClient.close();
     c.status(500);
     return c.json(returnJson(500, "Failed to check quota", null, null));
   }
 
   const refundQuota = async () => {
     try {
-      await convexClient.mutation(api.llmUsage.refund, {
+      await convexClient.mutation(internal.llmUsage.refund, {
         userId: user._id,
         date: today,
       });
@@ -129,12 +125,11 @@ export async function handleChat(c: Context): Promise<Response> {
   let convexMessages: any[] = [];
   try {
     convexMessages = await convexClient.query(
-      api.messages.getMessagesByConversation,
-      { conversationId: conversation._id },
+      internal.messages.getMessagesByConversation,
+      { conversationId: conversation._id, userId: user._id },
     );
   } catch (e) {
     await refundQuota();
-    convexClient.close();
     c.status(500);
     return c.json(returnJson(500, "Failed to fetch messages", null, null));
   }
@@ -207,13 +202,15 @@ export async function handleChat(c: Context): Promise<Response> {
           console.error("[chat] stream ended with an error chunk; persisting failure state");
           // No LLM response was produced — refund the reserved quota unit.
           await refundQuota();
-          await convexClient.mutation(api.messages.createMessage, {
+          await convexClient.mutation(internal.messages.createMessage, {
+            userId: user._id,
             conversationId: conversation._id,
             clientUUID: messageClientId,
             role: "user",
             content: prompt,
           });
-          await convexClient.mutation(api.messages.createMessage, {
+          await convexClient.mutation(internal.messages.createMessage, {
+            userId: user._id,
             conversationId: conversation._id,
             clientUUID: assistantClientId,
             role: "assistant",
@@ -228,14 +225,16 @@ export async function handleChat(c: Context): Promise<Response> {
         controller.enqueue(encode(formatNDJSONDone()));
         doneSent = true;
 
-        await convexClient.mutation(api.messages.createMessage, {
+        await convexClient.mutation(internal.messages.createMessage, {
+          userId: user._id,
           conversationId: conversation._id,
           clientUUID: messageClientId,
           role: "user",
           content: prompt,
         });
 
-        await convexClient.mutation(api.messages.createMessage, {
+        await convexClient.mutation(internal.messages.createMessage, {
+          userId: user._id,
           conversationId: conversation._id,
           clientUUID: assistantClientId,
           role: "assistant",
@@ -256,13 +255,15 @@ export async function handleChat(c: Context): Promise<Response> {
           // No LLM response was produced — refund the reserved quota unit.
           await refundQuota();
           try {
-            await convexClient.mutation(api.messages.createMessage, {
+            await convexClient.mutation(internal.messages.createMessage, {
+              userId: user._id,
               conversationId: conversation._id,
               clientUUID: messageClientId,
               role: "user",
               content: prompt,
             });
-            await convexClient.mutation(api.messages.createMessage, {
+            await convexClient.mutation(internal.messages.createMessage, {
+              userId: user._id,
               conversationId: conversation._id,
               clientUUID: assistantClientId,
               role: "assistant",
@@ -276,7 +277,6 @@ export async function handleChat(c: Context): Promise<Response> {
           }
         }
       } finally {
-        convexClient.close();
         controller.close();
       }
     },

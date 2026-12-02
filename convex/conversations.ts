@@ -1,7 +1,7 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 
-export const createConversation = mutation({
+export const createConversation = internalMutation({
   args: {
     userId: v.id("users"),
     title: v.string(),
@@ -14,31 +14,39 @@ export const createConversation = mutation({
       .unique();
 
     if (existing) {
+      if (existing.userId !== args.userId) {
+        throw new Error("Forbidden");
+      }
       return existing._id;
     }
 
     const now = Date.now();
 
-    const conversationId = await ctx.db.insert("conversations", {
+    return await ctx.db.insert("conversations", {
       userId: args.userId,
       title: args.title,
       clientUUID: args.clientUUID,
       createdAt: now,
       updatedAt: now,
     });
-
-    return conversationId;
   },
 });
 
-export const getConversation = query({
-  args: { conversationId: v.id("conversations") },
+export const getConversation = internalQuery({
+  args: {
+    conversationId: v.id("conversations"),
+    userId: v.id("users"),
+  },
   handler: async (ctx, args) => {
-    return await ctx.db.get(args.conversationId);
+    const conversation = await ctx.db.get(args.conversationId);
+    if (!conversation || conversation.userId !== args.userId) {
+      throw new Error("Forbidden");
+    }
+    return conversation;
   },
 });
 
-export const getConversationsByUser = query({
+export const getConversationsByUser = internalQuery({
   args: { userId: v.id("users") },
   handler: async (ctx, args) => {
     return await ctx.db
@@ -49,7 +57,7 @@ export const getConversationsByUser = query({
   },
 });
 
-export const getConversationByClientUUID = query({
+export const getConversationByClientUUID = internalQuery({
   args: { clientUUID: v.string() },
   handler: async (ctx, args) => {
     return await ctx.db
@@ -59,12 +67,18 @@ export const getConversationByClientUUID = query({
   },
 });
 
-export const updateConversationTitle = mutation({
+export const updateConversationTitle = internalMutation({
   args: {
     conversationId: v.id("conversations"),
+    userId: v.id("users"),
     title: v.string(),
   },
   handler: async (ctx, args) => {
+    const conversation = await ctx.db.get(args.conversationId);
+    if (!conversation || conversation.userId !== args.userId) {
+      throw new Error("Forbidden");
+    }
+
     await ctx.db.patch(args.conversationId, {
       title: args.title,
       updatedAt: Date.now(),
@@ -74,11 +88,17 @@ export const updateConversationTitle = mutation({
   },
 });
 
-export const deleteConversation = mutation({
+export const deleteConversation = internalMutation({
   args: {
     conversationId: v.id("conversations"),
+    userId: v.id("users"),
   },
   handler: async (ctx, args) => {
+    const conversation = await ctx.db.get(args.conversationId);
+    if (!conversation || conversation.userId !== args.userId) {
+      throw new Error("Forbidden");
+    }
+
     const messages = await ctx.db
       .query("messages")
       .withIndex("by_conversation", (q) =>

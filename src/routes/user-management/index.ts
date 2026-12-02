@@ -4,8 +4,8 @@ import { createNotesDb } from "@/db/cnotes";
 import { createUsersDb } from "@/db/users";
 import { userExistsInMainDB } from "./utils/userExists";
 import { returnJson } from "@/utils/returnJson";
-import { api } from "../../../convex/_generated/api";
-import { ConvexClient } from "convex/browser";
+import { internal } from "../../../convex/_generated/api";
+import { getConvexClient } from "@/src/utils/convexClient";
 import { Bindings, AppVariables } from "../../types";
 import { getUserRole } from "./utils/getUserRole";
 import { addNewUserToMainDB } from "./utils/addNewUser";
@@ -101,7 +101,7 @@ usersRouter.post("/new-user", async (c) => {
 
   const notesdb = createNotesDb(c.env.CNOTES_DB_URL);
   const db = createUsersDb(c.env.DATABASE_URL);
-  const convexClient = new ConvexClient(c.env.CONVEX_URL);
+  const convexClient = getConvexClient(c.env);
 
   try {
     /*
@@ -115,7 +115,7 @@ usersRouter.post("/new-user", async (c) => {
     const noteUserId = await addNewUserToNotesDB(notesdb, email);
 
     // GradeAI Database
-    const convexUserId = await convexClient.mutation(api.users.insertNewUser, {
+    const convexUserId = await convexClient.mutation(internal.users.insertNewUser, {
       email,
       name,
       avatarUrl,
@@ -145,8 +145,6 @@ usersRouter.post("/new-user", async (c) => {
         null,
       ),
     );
-  } finally {
-    convexClient.close();
   }
 });
 /**
@@ -167,9 +165,9 @@ usersRouter.get("/academic-level", async (c) => {
     return c.json(returnJson(400, "Invalid email format", null, null));
   }
 
-  const convexClient = new ConvexClient(c.env.CONVEX_URL);
+  const convexClient = getConvexClient(c.env);
   try {
-    const academicLevel = await convexClient.query(api.users.getAcademicLevel, { email });
+    const academicLevel = await convexClient.query(internal.users.getAcademicLevel, { email });
 
     if (!academicLevel) {
       c.status(404);
@@ -196,8 +194,6 @@ usersRouter.get("/academic-level", async (c) => {
         null,
       ),
     );
-  } finally {
-    convexClient.close();
   }
 });
 /**
@@ -220,10 +216,10 @@ usersRouter.post("/academic-level", async (c) => {
     return c.json(returnJson(400, "Invalid email format", null, null));
   }
 
-  const convexClient = new ConvexClient(c.env.CONVEX_URL);
+  const convexClient = getConvexClient(c.env);
   try {
     const academicLevel = await convexClient.mutation(
-      api.users.updateAcademicLevel,
+      internal.users.updateAcademicLevel,
       {
         email: email,
         academicLevel: body.academicLevel,
@@ -257,8 +253,6 @@ usersRouter.post("/academic-level", async (c) => {
         null,
       ),
     );
-  } finally {
-    convexClient.close();
   }
 });
 

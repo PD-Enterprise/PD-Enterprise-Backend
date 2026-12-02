@@ -1,8 +1,8 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import { isExistingUser } from "./utils/isExistingUser";
 
-export const insertNewUser = mutation({
+export const insertNewUser = internalMutation({
   args: {
     email: v.string(),
     name: v.string(),
@@ -15,46 +15,39 @@ export const insertNewUser = mutation({
       return existingUser._id;
     }
 
-    const userId = await ctx.db.insert("users", {
+    return await ctx.db.insert("users", {
       email: args.email,
       name: args.name,
       avatarUrl: args.avatarUrl,
       createdAt: Date.now(),
     });
-    return userId;
   },
 });
 
-export const getUserByEmail = query({
+export const getUserByEmail = internalQuery({
   args: { email: v.string() },
   handler: async (ctx, args) => {
     return await isExistingUser(ctx, args.email);
   },
 });
 
-export const getAcademicLevel = query({
+export const getAcademicLevel = internalQuery({
   args: { email: v.string() },
   handler: async (ctx, args) => {
     const user = await isExistingUser(ctx, args.email);
-    if (!user) {
+    if (!user || !user.academicLevel) {
       return null;
     }
-
-    if (!user.academicLevel) {
-      return null;
-    }
-
-    const academicLevelDoc = await ctx.db.get(user.academicLevel);
-    return academicLevelDoc;
+    return await ctx.db.get(user.academicLevel);
   },
 });
 
-export const updateAcademicLevel = mutation({
+export const updateAcademicLevel = internalMutation({
   args: { email: v.string(), academicLevel: v.number() },
   handler: async (ctx, args) => {
     const user = await isExistingUser(ctx, args.email);
     if (!user) {
-      return new Error("User does not exist");
+      throw new Error("User does not exist");
     }
 
     const academicLevelId = await ctx.db
@@ -64,16 +57,12 @@ export const updateAcademicLevel = mutation({
       )
       .unique();
     if (!academicLevelId) {
-      return new Error("Academic level not found");
+      throw new Error("Academic level not found");
     }
 
-    try {
-      await ctx.db.patch(user._id, {
-        academicLevel: academicLevelId._id,
-      });
-      return await ctx.db.get(user._id);
-    } catch (error) {
-      return new Error("Failed to update academic level");
-    }
+    await ctx.db.patch(user._id, {
+      academicLevel: academicLevelId._id,
+    });
+    return await ctx.db.get(user._id);
   },
 });

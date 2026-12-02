@@ -1,9 +1,9 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 
 export const DAILY_CHAT_LIMIT = 100;
 
-export const getUsage = query({
+export const getUsage = internalQuery({
   args: { userId: v.id("users"), date: v.string() },
   handler: async (ctx, args) => {
     const row = await ctx.db
@@ -22,7 +22,7 @@ export const getUsage = query({
  * the heuristic, etc.) so quota is only consumed when a response is
  * actually generated. Never drops below zero; missing row is a no-op.
  */
-export const refund = mutation({
+export const refund = internalMutation({
   args: { userId: v.id("users"), date: v.string() },
   handler: async (ctx, args) => {
     const row = await ctx.db
@@ -43,7 +43,7 @@ export const refund = mutation({
  * Atomically check the daily quota and increment. Returns allowed=false
  * (without incrementing) when the user is over quota.
  */
-export const checkAndIncrement = mutation({
+export const checkAndIncrement = internalMutation({
   args: { userId: v.id("users"), date: v.string() },
   handler: async (ctx, args) => {
     const row = await ctx.db
